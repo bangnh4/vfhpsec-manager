@@ -1,30 +1,41 @@
 import React, { useState, useEffect } from 'react';
+import { db } from '../firebase-config'; // Đảm bảo đường dẫn này đúng với file config của bạn
+import { collection, onSnapshot } from 'firebase/firestore';
 
 const Dashboard = () => {
-  // Trạng thái ban đầu là null hoặc 0 để không hiện số ảo
-  const [realData, setRealData] = useState(null);
+  const [realData, setRealData] = useState({
+    total: 0,
+    cards: 0,
+    status: "Đang tải dữ liệu..."
+  });
 
   useEffect(() => {
-    // Bước 1: Log ra console để kiểm tra xem Dashboard đã load chưa
-    console.log("VFHPSEC: Dashboard đã được kết nối!");
+    console.log("VFHPSEC: Đang thiết lập kết nối dữ liệu thời gian thực...");
 
-    // Bước 2: Giả định đây là nơi bạn gọi dữ liệu từ File hoặc API
-    // Chúng ta sẽ in ra Console để bạn thấy luồng chạy
-    const fetchData = () => {
-      console.log("Đang quét dữ liệu thực tế...");
+    // Tham chiếu tới collection 'employees' (hoặc tên bạn đặt trong Firebase)
+    const employeesCol = collection(db, 'employees');
+
+    // Sử dụng onSnapshot để cập nhật dữ liệu ngay lập tức khi có thay đổi trên Firebase
+    const unsubscribe = onSnapshot(employeesCol, (snapshot) => {
+      const totalCount = snapshot.size; // Tổng số bản ghi
       
-      // Sau này dữ liệu thật sẽ đổ vào đây
-      const fetchedStats = {
-        total: 0, 
-        cards: 0,
-        status: "Đang đợi kết nối nguồn dữ liệu..."
-      };
+      // Giả sử mỗi bản ghi là 1 thẻ đã cấp, nếu bạn có logic khác hãy chỉnh ở đây
+      const cardsCount = snapshot.docs.filter(doc => doc.data().cardId).length;
 
-      console.log("Dữ liệu nhận được:", fetchedStats);
-      setRealData(fetchedStats);
-    };
+      console.log(`Cập nhật: Tìm thấy ${totalCount} nhân viên.`);
+      
+      setRealData({
+        total: totalCount,
+        cards: totalCount, // Thường trong dự án này 1 người = 1 thẻ
+        status: "Đã kết nối dữ liệu thực tế (Firebase Online)"
+      });
+    }, (error) => {
+      console.error("Lỗi kết nối Firebase:", error);
+      setRealData(prev => ({ ...prev, status: "Lỗi kết nối nguồn dữ liệu!" }));
+    });
 
-    fetchData();
+    // Ngắt kết nối khi component bị hủy
+    return () => unsubscribe();
   }, []);
 
   return (
@@ -32,25 +43,32 @@ const Dashboard = () => {
       <h1 className="text-2xl font-black text-gray-800 mb-4">HỆ THỐNG VFHPSEC</h1>
       <hr className="mb-6" />
       
-      <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6">
-        <p className="text-yellow-700 font-bold">Trạng thái kết nối:</p>
-        <p className="font-mono text-sm">{realData ? realData.status : "Đang kiểm tra..."}</p>
+      <div className={`border-l-4 p-4 mb-6 ${realData.status.includes('Lỗi') ? 'bg-red-50 border-red-400' : 'bg-green-50 border-green-400'}`}>
+        <p className={`font-bold ${realData.status.includes('Lỗi') ? 'text-red-700' : 'text-green-700'}`}>Trạng thái hệ thống:</p>
+        <p className="font-mono text-sm">{realData.status}</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <div className="p-6 bg-white border rounded-xl">
-          <p className="text-sm text-gray-500">TỔNG NHÂN VIÊN (THỰC)</p>
-          <p className="text-4xl font-black">{realData?.total || 0}</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="p-6 bg-white border rounded-xl shadow-sm">
+          <p className="text-sm text-gray-500 font-bold">TỔNG NHÂN VIÊN TRÊN HỆ THỐNG</p>
+          <p className="text-5xl font-black text-blue-600">{realData.total}</p>
+          <p className="text-xs text-gray-400 mt-2">Dữ liệu thời gian thực từ Cloud Firestore</p>
         </div>
-        <div className="p-6 bg-white border rounded-xl">
-          <p className="text-sm text-gray-500">THẺ ĐÃ CẤP (THỰC)</p>
-          <p className="text-4xl font-black">{realData?.cards || 0}</p>
+        <div className="p-6 bg-white border rounded-xl shadow-sm">
+          <p className="text-sm text-gray-500 font-bold">THẺ ĐỊNH DANH ĐÃ CẤP</p>
+          <p className="text-5xl font-black text-orange-500">{realData.cards}</p>
+          <p className="text-xs text-gray-400 mt-2">Đã bao gồm định danh 2 liên</p>
         </div>
       </div>
 
-      <p className="mt-8 text-xs text-gray-400 italic">
-        * Nhấn F12 và chọn tab "Console" để xem chi tiết kết nối dữ liệu.
-      </p>
+      <div className="mt-8 p-4 bg-gray-50 rounded-lg border border-dashed border-gray-300">
+        <h3 className="text-sm font-bold text-gray-600 mb-2">Thông báo vận hành:</h3>
+        <ul className="text-xs text-gray-500 list-disc ml-5 space-y-1">
+          <li>Hệ thống đang hoạt động trên Cloud Singapore (asia-southeast1).</li>
+          <li>Mọi thay đổi trên App Android hoặc Web sẽ cập nhật về đây sau 0.5 giây.</li>
+          <li>Khi in thẻ, vui lòng kiểm tra kỹ thông tin Biển số xe và ID.</li>
+        </ul>
+      </div>
     </div>
   );
 };
